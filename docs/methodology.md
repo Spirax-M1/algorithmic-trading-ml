@@ -10,7 +10,7 @@ The label is 1 if the next observed bar closes above its open, otherwise 0. A po
 
 ## Training and evaluation
 
-Three expanding development windows start validation at 40%, 55% and 70% of the input rows and end before 55%, 70% and 80%. A separate final holdout starts at 80%. Each split excludes training labels whose outcome bar reaches the first validation signal bar. Each fold fits its own normalization.
+By default, three expanding development windows start validation at 40%, 55% and 70% of the input rows and end before 55%, 70% and 80%. The final holdout starts at 80%. With `--holdout-start`, the holdout starts at the first observed bar open at or after the requested UTC cutoff. Development starts validation at 50%, 68.75% and 87.5% of the rows before that holdout boundary, with boundaries rounded down to whole rows. Validation labels stay within their development windows. Each split excludes training labels whose outcome bar reaches the first validation or holdout signal bar. Each fold fits its own normalization.
 
 The logistic optimizer uses 400 full-batch gradient steps, learning rate 0.1 and L2 coefficient 0.01. The intercept is unpenalized; zero-variance features use scale 1. These settings are fixed. This is a transparent reference implementation, not a claim of equivalence to a particular library solver or guaranteed convergence for arbitrary data.
 
@@ -18,7 +18,7 @@ The final model is trained only on the pre-holdout data. The report includes dev
 
 ## Simulated returns
 
-For execution bar i, gross return is `position * (close / open - 1)`. Net return subtracts `abs(position) * cost_bps / 10000`. The cost is a complete round trip per active bar, even for consecutive positions in the same direction. Always-long uses the same independent-trade convention; it is not buy-and-hold. No-trade stays in cash with no interest or costs.
+For execution bar i, gross return is `position * (close / open - 1)`. Net return subtracts `abs(position) * cost_bps / 10000`. The cost is a complete round trip per active bar, even for consecutive positions in the same direction. Always-long and always-short use the same independent-trade convention. No-trade stays in cash with no interest or costs.
 
 Equity starts at 1 and compounds net returns. Maximum drawdown compares each bar-close equity with the running peak including initial capital. Win rate is the fraction of active trades with positive net return. No-trade win rate is null.
 

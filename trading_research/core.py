@@ -1,5 +1,6 @@
 """Small reference pipeline with explicit timing and no financial dependencies."""
 import csv
+from bisect import bisect_left
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 FEATURES = ('return_1', 'return_5', 'volatility_10', 'range_fraction')
+CSV_COLUMNS = ('time', 'open', 'high', 'low', 'close')
 
 
 @dataclass(frozen=True)
@@ -15,13 +17,18 @@ class Bars:
     prices: np.ndarray  # open, high, low, close
 
 
+def utc_time(value):
+    timestamp = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    if timestamp.utcoffset() != timedelta(0):
+        raise ValueError('Timestamps must have explicit UTC timezone')
+    return timestamp
+
+
 def validate(bars):
     p = np.asarray(bars.prices, dtype=float)
     if p.shape != (len(bars.time), 4) or len(p) < 80:
         raise ValueError('Need at least 80 OHLC bars with matching timestamps')
-    dates = [datetime.fromisoformat(t.replace('Z', '+00:00')) for t in bars.time]
-    if any(t.tzinfo is None or t.utcoffset() != timedelta(0) for t in dates):
-        raise ValueError('Timestamps must have explicit UTC timezone')
+    dates = [utc_time(t) for t in bars.time]
     if any(b <= a for a, b in zip(dates, dates[1:])):
         raise ValueError('Timestamps must be unique and strictly increasing')
     if not np.isfinite(p).all() or (p <= 0).any():
@@ -34,13 +41,13 @@ def validate(bars):
 def read_csv(path):
     with Path(path).open(newline='', encoding='utf-8') as stream:
         reader = csv.DictReader(stream)
-        if reader.fieldnames != ['time', 'open', 'high', 'low', 'close']:
+        if reader.fieldnames != list(CSV_COLUMNS):
             raise ValueError('Required columns: time,open,high,low,close (in this order)')
         rows = list(reader)
         if any(None in row or any(value is None or not value.strip() for value in row.values()) for row in rows):
             raise ValueError('CSV rows must contain exactly five non-empty fields')
     return validate(Bars(tuple(r['time'] for r in rows), np.array([
-        [float(r[k]) for k in ('open', 'high', 'low', 'close')] for r in rows
+        [float(r[k]) for k in CSV_COLUMNS[1:]] for r in rows
     ])))
 
 
@@ -155,17 +162,23 @@ def evaluate(realized, positions, cost_bps):
             'net_returns': net.tolist()}
 
 
-def run(bars, cost_bps=2.):
+def run(bars, cost_bps=2., *, holdout_start=None):
     bars = validate(bars)
+    n_bars = len(bars.time)
+    if holdout_start is None:
+        boundary = int(n_bars*.8)
+        fold_starts = [int(n_bars*fraction) for fraction in (.4, .55, .7)]
+    else:
+        cutoff = utc_time(holdout_start)
+        boundary = bisect_left(bars.time, cutoff, key=utc_time)
+        fold_starts = [int(boundary*fraction) for fraction in (.5, .6875, .875)]
     x, y, realized, idx = samples(bars)
-    boundary = int(len(bars.time)*.8)
     train, test = purged_split(idx, boundary)
     # Expanding folds confined to the development period. Hyperparameters are fixed.
     folds = []
-    for start, stop in zip((.4, .55, .7), (.55, .7, .8)):
-        edge = int(len(bars.time)*start)
-        tr, va = purged_split(idx, edge)
-        va = va[idx[va]+1 < int(len(bars.time)*stop)]
+    for start, stop in zip(fold_starts, [*fold_starts[1:], boundary]):
+        tr, va = purged_split(idx, start)
+        va = va[idx[va]+1 < stop]
         if not len(va):
             raise ValueError('Empty validation fold')
         model = fit(x[tr], y[tr])
@@ -181,9 +194,11 @@ def run(bars, cost_bps=2.):
     strategies = {
         'logistic': evaluate(realized[test], positions, cost_bps),
         'always_long': evaluate(realized[test], np.ones(len(test)), cost_bps),
+        'always_short': evaluate(realized[test], -np.ones(len(test)), cost_bps),
         'no_trade': evaluate(realized[test], np.zeros(len(test)), cost_bps),
     }
     report = {'schema_version': 1, 'features': list(FEATURES), 'cost_bps_round_trip': cost_bps,
+              'requested_holdout_start_utc': cutoff.isoformat() if holdout_start is not None else None,
               'train_samples': len(train), 'test_samples': len(test),
               'last_training_label_bar': bars.time[idx[train[-1]]+1],
               'first_test_signal_bar': bars.time[idx[test[0]]],

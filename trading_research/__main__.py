@@ -17,13 +17,14 @@ def main():
     source.add_argument('--csv', type=Path, help='UTC bar-open time,open,high,low,close CSV')
     parser.add_argument('--output', type=Path, default=Path('artifacts'))
     parser.add_argument('--cost-bps', type=float, default=2.)
+    parser.add_argument('--holdout-start', help='Explicit UTC cutoff for the first holdout signal')
     parser.add_argument('--seed', type=int, default=42)
     args = parser.parse_args()
     if any((args.output / name).exists() for name in ('report.json', 'model.json')):
         parser.error('Output already contains an experiment; choose a new --output directory')
     try:
         bars = synthetic(args.seed) if args.demo else read_csv(args.csv)
-        report, model = run(bars, args.cost_bps)
+        report, model = run(bars, args.cost_bps, holdout_start=args.holdout_start)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     fingerprint = json.dumps({'time': bars.time, 'prices': bars.prices.tolist()},

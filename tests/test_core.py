@@ -45,6 +45,26 @@ class ResearchTests(unittest.TestCase):
         _, second = run(replace(self.bars, prices=changed))
         self.assertEqual(first, second)
 
+    def test_calendar_holdout_uses_first_observed_bar_after_cutoff(self):
+        cutoff = self.bars.time[130].replace('10:00', '10:30')
+        bars = replace(self.bars, time=self.bars.time[:130] + self.bars.time[131:],
+                       prices=np.delete(self.bars.prices, 130, axis=0))
+        report, model = run(bars, holdout_start=cutoff)
+        self.assertEqual(report['requested_holdout_start_utc'], cutoff)
+        self.assertEqual(report['first_test_signal_bar'], self.bars.time[131])
+        self.assertEqual(report['last_training_label_bar'], self.bars.time[129])
+        self.assertEqual(report['test_samples'], 68)
+        self.assertEqual(report['strategies']['always_short']['trades'], 68)
+        truncated = replace(bars, time=bars.time[:-5], prices=bars.prices[:-5])
+        shorter, shorter_model = run(truncated, holdout_start=cutoff)
+        self.assertEqual(model, shorter_model)
+        self.assertEqual(report['development_folds'], shorter['development_folds'])
+
+    def test_calendar_holdout_rejects_invalid_cutoffs(self):
+        for cutoff in (self.bars.time[0], self.bars.time[-1], '2020-01-07T00:00:00'):
+            with self.subTest(cutoff=cutoff), self.assertRaises(ValueError):
+                run(self.bars, holdout_start=cutoff)
+
     def test_costs_and_short_direction(self):
         result = evaluate(np.array([.01, -.02]), np.array([1, -1]), 10)
         np.testing.assert_allclose(result['net_returns'], [.009, .019])

@@ -1,6 +1,6 @@
 # Resume this project on another computer
 
-Last updated: 2026-11-01. Maintainer: Salvatore (Spirax-M1).
+Maintained by Salvatore (Spirax-M1). Updated 26 November 2026.
 
 ## Active work
 
@@ -26,7 +26,7 @@ On Windows use `.venv\Scripts\activate`. No broker, credentials or GPU are neede
 
 Review the GitHub projects one by one, correct them and improve their professional presentation. The first project is this ML repository. Upload progress as a draft so it can be continued from another computer. Rewrite contradictory/generated-looking documentation, remove template placeholders and avoid unsupported performance claims.
 
-The user confirmed the historical CSVs are on another computer. They are not lost, but are unavailable here. Do not claim real-data evaluation is complete or request that the present machine supply them. Other projects (WoW localization, Keep contribution, profile and Simple-tools) have not been modified during this rebuild.
+The Windows machine inspected on 26 November has local M5 CSVs, historical models and logs. Two exports could be linked to a local MT5 Python downloader and were used for an exploratory evaluation. The exact original V26/V29 datasets and their train/test boundaries remain unverified.
 
 ## Completed
 
@@ -37,23 +37,23 @@ The user confirmed the historical CSVs are on another computer. They are not los
 - Added input/model validation and protection against overwriting previous experiment files.
 - Rewrote all historical Markdown descriptions; old prose remains recoverable at original commit `930e3aa552236727e24ea68f9cec5280d2bd5ed8`.
 - Added data instructions, methodology, contribution guide and this handoff.
+- Added an opt-in converter for verified MT5 API-derived UTC timestamps, explicit calendar holdouts and an always-short comparator.
+- Audited the derived EUR/USD and GBP/USD M5 exports and ran the baseline with a fixed cutoff of 1 October 2025 and 2 bps round-trip cost. The logistic strategy returned approximately −99.3% on both pairs under that cost scenario. The [experiment note](experiment-mt5.md) records the protocol, baselines and limitations. CSVs, checksums, detailed reports, models and logs were kept local.
 
-Local verification: 18 tests passed on Python 3.14.8 / NumPy 2.5.4. CI tests Linux and Windows on Python 3.11 and 3.13. The previous draft commit f158478cbf6f58a31e8000ed8a849708e8a8f715 passed CI; check the latest PR checks for this update rather than assuming the earlier result applies.
+Local verification for the 26 November update passed 23 tests on Windows with Python 3.12.14 and NumPy 2.3.5. CI runs on Linux and Windows with Python 3.11 and 3.13. Check the workflow run for the current PR head. The four matrix jobs at the session's starting commit `3a8f6431dece83821ecae8e8b2c494103002d826` passed.
 
 ## Remaining work
 
-1. Inspect the original CSV headers and a sanitized sample on the computer that has them. Verify timezone, cadence, instrument, completed bars and data provenance using docs/data.md.
-2. Implement a tested conversion if necessary. Never silently infer broker timezone or repair gaps with future values.
-3. Freeze a real-data evaluation period, target and cost assumptions before viewing results. Run the baseline and retain both negative and positive results.
-4. Compare a library-backed logistic model and XGBoost using identical information cutoffs; tune only inside development folds. The current reference baseline does not restore V26/V29 functionality.
-5. Consider multi-timeframe features only with explicit availability timestamps and future-data-invariance tests. Reintroduce LSTM only if it answers a defined experiment.
-6. Review historical broker execution separately; never re-enable archived bots merely because the offline tests pass.
-7. Once the project is ready, review the draft and decide when to merge. Continue with the WoW project, then profile and other repositories.
+1. Obtain a raw export with documented quote side, provider, spread units, coverage and usage permissions. Set aside a fresh holdout before model selection. Use 1 October 2025 through 30 January 2026 as development data in subsequent comparisons.
+2. Compare a library-backed logistic model and XGBoost with identical information cutoffs. Tune only inside development folds. Evaluate spread and cost sensitivity under documented execution assumptions.
+3. Consider multi-timeframe features with explicit availability timestamps and future-data-invariance tests. Reintroduce LSTM only for a defined experiment.
+4. Keep historical broker execution out of the research pipeline and leave archived entrypoints disabled.
+5. Keep PR #1 in draft. Finish reviewing this project before moving to the other GitHub repositories.
 
 ## Known limits
 
-No original dataset, trained historical artifact or broker session has been evaluated. No trading edge, live deployment readiness or historical profit claim is established. Dependencies use a version range, not a fully locked environment. Input cadence and calendar gaps require external review. The current baseline uses a different target from V26/V29 and deliberately omits GPU and broker integrations.
+The two examined exports share dates and were prefiltered by their historical exporter. The fixed cost is a scenario, and price-side and broker fill assumptions are unverified. The results provide no evidence of profitable execution. Dependencies use a compatible version range. The reference baseline has a different target from V26/V29 and runs offline with NumPy.
 
 ## Prompt for a fresh session
 
-“Continue https://github.com/Spirax-M1/algorithmic-trading-ml/pull/1 on branch rebuild/reproducible-research. Read docs/RESUME.md, docs/audit.md and docs/methodology.md first. Inspect the current PR and CI. Keep the work in draft and update the handoff. The original CSVs are on another computer; do not claim validation without inspecting them.”
+“Continue https://github.com/Spirax-M1/algorithmic-trading-ml/pull/1 on branch rebuild/reproducible-research. Read docs/RESUME.md, docs/audit.md and docs/methodology.md first. Inspect current PR and CI status. Keep the PR in draft and update the handoff. Read docs/experiment-mt5.md for the local evaluation and preserve a fresh holdout for future experiments.”
